@@ -476,6 +476,30 @@ mod tests {
     use crate::{chunk::tests::*, Bibliography};
 
     #[test]
+    fn test_zero_padded_article_numbers() {
+        let bib = Bibliography::parse(
+            r#"@article{plain, pages = {026404}}
+               @article{braced, pages = {{026404}}}
+               @article{zero, pages = {0}}
+               @article{range, pages = {01--03}}"#,
+        )
+        .unwrap();
+
+        for key in ["plain", "braced"] {
+            let entry = bib.get(key).unwrap();
+            assert_eq!(
+                entry.pages().unwrap(),
+                PermissiveType::Chunks(entry.get("pages").unwrap().to_vec())
+            );
+            assert!(entry.verify().malformed.is_empty());
+        }
+        for (key, expected) in [("zero", 0..0), ("range", 1..3)] {
+            let pages = bib.get(key).unwrap().pages().unwrap();
+            assert_eq!(pages, PermissiveType::Typed(vec![expected]));
+        }
+    }
+
+    #[test]
     fn test_ranges() {
         let ranges = &[Spanned::zero(N("31--43,4-6,  194 --- 245"))];
         let res = ranges.parse::<Vec<Range<u32>>>().unwrap();

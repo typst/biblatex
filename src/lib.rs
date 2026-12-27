@@ -802,13 +802,32 @@ impl Entry {
         note: "note",
         number: "number",
         organization: "organization" => Vec<Chunks>,
-        pages: "pages" => PermissiveType<Vec<std::ops::Range<u32>>>,
         publisher: "publisher" => Vec<Chunks>,
         series: "series",
         title: "title",
         type_: "type" => String,
         volume: "volume" => PermissiveType<i64>,
     }
+
+    /// Get the `pages` field, preserving zero-padded article numbers as literals.
+    pub fn pages(
+        &self,
+    ) -> Result<PermissiveType<Vec<std::ops::Range<u32>>>, RetrievalError> {
+        let chunks = self
+            .get("pages")
+            .ok_or_else(|| RetrievalError::Missing("pages".into()))?;
+        let text = chunks.format_verbatim();
+        let value = text.trim();
+        if value.len() > 1
+            && value.starts_with('0')
+            && value.bytes().all(|b| b.is_ascii_digit())
+        {
+            return Ok(PermissiveType::Chunks(chunks.to_vec()));
+        }
+        chunks.parse().map_err(Into::into)
+    }
+
+    fields!(@set pages => "pages", PermissiveType<Vec<std::ops::Range<u32>>>);
 
     alias_fields! {
         address: "address" | "location",
