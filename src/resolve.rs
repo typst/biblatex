@@ -203,9 +203,12 @@ impl<'s> ContentParser<'s> {
             let idx = self.s.cursor();
 
             loop {
-                self.s.eat_until(['{', '}']);
+                self.s.eat_until(['{', '}', '\\']);
 
                 match self.s.eat() {
+                    Some('\\') => {
+                        self.s.eat();
+                    }
                     Some('{') => {
                         depth += 1;
                     }
@@ -591,6 +594,25 @@ mod tests {
 
         let res = parse_field("", &field, &HashMap::new()).unwrap();
         assert_eq!(res[0].v, N("Bose–Einstein uses Windows"));
+    }
+
+    #[test]
+    fn test_escaped_braces_in_command_arguments() {
+        for (input, expected) in [
+            (r"\{\vphantom{\}}-7", r"{\vphantom{}}-7"),
+            (r"\cmd{\{α{雪}}!", r"\cmd{{α雪}!"),
+            (r"\cmd{\\}x", r"\cmd{\}x"),
+            (r"\cmd{\\\}x}y", r"\cmd{\}x}y"),
+        ] {
+            let field = vec![z(RawChunk::Normal(input))];
+            let res = parse_field("", &field, &HashMap::new()).unwrap();
+            assert_eq!(res.len(), 1);
+            assert_eq!(res[0].v, N(expected));
+        }
+
+        let field = vec![z(RawChunk::Normal(r"\cmd{\}"))];
+        let err = parse_field("", &field, &HashMap::new()).unwrap_err();
+        assert_eq!(err.kind, super::ParseErrorKind::UnexpectedEof);
     }
 
     #[test]
